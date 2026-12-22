@@ -20,6 +20,7 @@ Neslužbeni alat zajednice. Firmware dolazi iz službenih izdanja
 | **Nadogradnja** | čvor koji radi dobiva noviji firmware, a zadržava ime, ključeve i postavke | `?nadogradnja` |
 | **Podešavanje** | čvor na kojem MeshCore već radi — samo mu se upišu hrvatske postavke | `?podesi` |
 | **Provjera postavki** | ništa ne upisuje: pročita čvor i javi što odudara od standarda | `?provjera` |
+| **Naredbe za CLI** | ništa ne spaja: ispiše naredbe za ručni upis preko udaljenog CLI-ja, složene po tome koliko su rizične za vezu | `?daljina` |
 
 Uz to, `?admin` otvara uređivanje stabla regija i vrijednosti standarda.
 
