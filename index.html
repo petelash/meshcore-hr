@@ -367,6 +367,7 @@ const S = {
   brisanje: false,      // potpuno brisanje flasha prije upisa
   uskladi: false,       // nadogradnja: korisnik je zatražio i korake podešavanja
   provjera: false,      // samo pročitaj što je na čvoru i usporedi sa standardom
+  daljina:  false,      // ništa ne spaja: ispiše naredbe za ručni upis preko udaljenog CLI-ja
   ploca: null,          // { ime, cip, asset }
   izdanje: null,
   cr: 8,
@@ -387,6 +388,7 @@ const S = {
 let POCETNI_NACIN = true;
 let POCETNI_NADOGRADNJA = false;
 let POCETNA_PROVJERA = false;
+let POCETNA_DALJINA = false;
 
 /* --- Sitnice ------------------------------------------------------------- */
 const $  = (s, r = document) => r.querySelector(s);
@@ -1217,6 +1219,18 @@ function koraci() {
     return k;
   }
 
+  // Naredbe za daljinu: isti put kao podešavanje, ali ništa se ne spaja —
+  // na kraju se ispišu naredbe koje korisnik sam utipka u udaljeni CLI.
+  if (S.daljina) {
+    k.push({ id: 'karta',    lbl: 'Lokacija' });
+    k.push({ id: 'cr',       lbl: 'Zaštita veze' });
+    // Ime, lozinka i kontakt na čvoru koji već radi su ionako upisani, pa taj
+    // korak ostaje samo sobi, zbog čitanja bez lozinke.
+    if (S.tip === 'room_server') k.push({ id: 'postavke', lbl: 'Postavke' });
+    k.push({ id: 'naredbe',  lbl: 'Naredbe' });
+    return k;
+  }
+
   // Samo podešavanje: čvor već radi, pa otpadaju ploča, firmware i flashanje.
   // Ne treba nam ni koja je ploča — sve ide preko serijskog CLI-ja.
   if (!S.novi) {
@@ -1286,7 +1300,8 @@ function ispocetka(pitaj) {
       !confirm('Početi ispočetka? Sve što si dosad odabrao se briše.')) return;
   Object.assign(S, {
     korak: 0, tip: null, companionVeza: 'ble', novi: POCETNI_NACIN,
-    nadogradnja: POCETNI_NADOGRADNJA, provjera: POCETNA_PROVJERA, brisanje: false, uskladi: false,
+    nadogradnja: POCETNI_NADOGRADNJA, provjera: POCETNA_PROVJERA, daljina: POCETNA_DALJINA,
+    brisanje: false, uskladi: false,
     ploca: null, izdanje: null,
     cr: 8, crOdgovori: {}, lat: null, lon: null, jls: null,
     regijaPut: [], regijaId: null, homeId: null, ime: '', lozinka: '', owner: '',
@@ -1311,7 +1326,7 @@ function crtaj() {
   const f = {
     tip: kTip, veza: kVeza, ploca: kPloca, otafix: kOtafix, firmware: kFirmware,
     flash: kFlash, karta: kKarta, cr: kCr, postavke: kPostavke, upis: kUpis, gotovo: kGotovo,
-    kraj: kKraj, pregled: kPregled,
+    kraj: kKraj, pregled: kPregled, naredbe: kNaredbe,
   }[id];
   $('#panel').innerHTML = '';
   f($('#panel'));
@@ -1363,35 +1378,43 @@ function kTip(h) {
     '<span class="logo logo-hero" role="img" aria-label="MeshCore Hrvatska"></span>');
 
   // Prekidač načina rada: nova ploča, nadogradnja, podešavanje ili samo provjera.
-  const nacinSad = S.provjera ? 'provjera' : (!S.novi ? 'radi' : (S.nadogradnja ? 'nadogradnja' : 'novi'));
+  const nacinSad = S.daljina ? 'daljina'
+    : S.provjera ? 'provjera' : (!S.novi ? 'radi' : (S.nadogradnja ? 'nadogradnja' : 'novi'));
   h.insertAdjacentHTML('beforeend',
     '<div class="grid gap-2 mb-6" style="grid-template-columns:repeat(2,1fr)">' +
       [['novi', 'fa-box-open', 'Nova ploča'],
        ['nadogradnja', 'fa-arrow-up-right-dots', 'Nadogradnja'],
        ['radi', 'fa-sliders', 'Podešavanje'],
-       ['provjera', 'fa-magnifying-glass', 'Provjera postavki']].map(n =>
+       ['provjera', 'fa-magnifying-glass', 'Provjera postavki'],
+       ['daljina', 'fa-tower-broadcast', 'Naredbe za CLI (preko RF-a)']].map(n =>
         '<button class="btn btn-ghost btn-sm" data-m="' + n[0] + '" style="min-width:0;' +
           'padding:.45rem .5rem;font-size:.78rem;gap:.35rem' +
+          (n[0] === 'daljina' ? ';grid-column:1/-1;justify-content:center' : '') +
           (n[0] === nacinSad ? ';background:#fff;color:var(--ink);border-color:#fff' : '') + '">' +
         '<i class="fa-solid ' + n[1] + '"></i> ' + n[2] + '</button>').join('') +
     '</div>');
   $$('button[data-m]', h).forEach(b => b.onclick = () => {
     const m = b.dataset.m;
     S.provjera = m === 'provjera';
-    S.novi = !(m === 'radi' || m === 'provjera');
+    S.daljina = m === 'daljina';
+    S.novi = !(m === 'radi' || m === 'provjera' || m === 'daljina');
     S.nadogradnja = m === 'nadogradnja';
     S.brisanje = false;
     S.uskladi = false;
-    if ((!S.novi || S.provjera) && S.tip === 'companion') S.tip = null;
+    if ((!S.novi || S.provjera || S.daljina) && S.tip === 'companion') S.tip = null;
     S.ploca = null;
     crtaj();
   });
 
   naslov(h, 1,
-    S.provjera ? 'Što provjeravaš?'
+    S.daljina ? 'Za koji čvor trebaš naredbe?'
+      : S.provjera ? 'Što provjeravaš?'
       : (!S.novi ? 'Što podešavaš?'
                  : (S.nadogradnja ? 'Što nadograđuješ?' : 'Što postavljaš?')),
-    S.provjera
+    S.daljina
+      ? 'Ništa se ne spaja. Wizard ispiše naredbe koje sam utipkaš u udaljeni CLI — ' +
+        'kroz aplikaciju, preko radija, bez odlaska do čvora.'
+      : S.provjera
       ? 'Čitam sve postavke sa čvora i uspoređujem ih s hrvatskim standardom. ' +
         'Ništa se ne upisuje — samo piše što odudara i što bi trebalo biti.'
       : !S.novi
@@ -2501,6 +2524,23 @@ function kCr(h) {
 function kPostavke(h) {
   const br = koraci().findIndex(k => k.id === 'postavke') + 1;
   const rep = S.tip === 'repeater';
+
+  // Naredbe za daljinu idu na čvor koji već radi: ime, lozinka i kontakt
+  // vlasnika su mu odavno upisani, pa ostaje samo ono što je stvarno postavka.
+  if (S.daljina) {
+    naslov(h, br, 'Postavke sobe',
+      'Ime i lozinka se ne diraju — soba već radi. Ostaje samo ovo.');
+    h.insertAdjacentHTML('beforeend',
+      '<div class="card p-4"><label class="flex items-start gap-3 cursor-pointer">' +
+      '<input id="iRo" type="checkbox" class="mt-1" style="width:auto"' + (S.allowReadOnly ? ' checked' : '') + '>' +
+      '<span><span class="font-medium">Dopusti čitanje bez lozinke</span>' +
+      '<span class="hint" style="margin-top:.2rem">Tko ne zna lozinku može čitati poruke, ali ne i pisati.</span>' +
+      '</span></label></div>');
+    $('#iRo').onchange = () => { S.allowReadOnly = $('#iRo').checked; };
+    navRed(h, { dalje: 'Dalje' });
+    return;
+  }
+
   naslov(h, br, 'Postavke čvora',
     'Sve ostalo — radio, rutiranje, intervali adverta — wizard upisuje sam prema hrvatskom standardu.');
 
@@ -2604,7 +2644,9 @@ function naredbe() {
     add('gps off', 'GPS ugašen (ako postoji)');
     add('gps advert prefs', 'javlja spremljenu poziciju');
   }
-  if (S.postaviSat) add('time ' + Math.floor(Date.now() / 1000), 'sat');
+  // Na daljinu sat nema smisla: dok naredbu utipkaš, vrijeme je već krivo,
+  // a firmware odbija sat koji ide unatrag.
+  if (S.postaviSat && !S.daljina) add('time ' + Math.floor(Date.now() / 1000), 'sat');
   return out;
 }
 
@@ -3243,6 +3285,154 @@ async function procitajPostavke() {
     btn.disabled = false;
     btn.innerHTML = '<i class="fa-solid fa-rotate-right"></i> Pokušaj ponovno';
   }
+}
+
+
+/* ===========================================================================
+   12 Naredbe za CLI preko RF-a
+   Ništa se ne spaja. Korisnik ih sam tipka u udaljeni CLI kroz aplikaciju,
+   pa je redoslijed važan: prvo ono što ne može ništa pokvariti.
+   =========================================================================== */
+
+/**
+ * Tri skupine naredbi, po tome što mogu napraviti vezi s čvorom.
+ *
+ * Čvor kojim se upravlja na daljinu već radi: ime, lozinka, kontakt vlasnika
+ * i koordinate su mu odavno upisani, pa te naredbe ispadaju. Lokacija se i dalje
+ * bira na karti, ali samo zato da se iz nje izvede lanac regija.
+ */
+function naredbeDaljina() {
+  const izostavi = [
+    'set name ', 'password ', 'set owner.info ',
+    'set lat ', 'set lon ', 'gps ', 'time ',
+  ];
+  const jeRadio = (n) => n.indexOf('set radio ') === 0;
+  const sve = naredbe().filter(x => !izostavi.some(i => x.n.indexOf(i) === 0));
+
+  const sigurno = sve.filter(x => !jeRadio(x.n)).map(x => x.n);
+
+  const oprez = regijePut();
+  oprez.push('advert');
+  const st = naredbaStednja();
+  if (st) oprez.push(st);
+
+  const kabel = sve.filter(x => jeRadio(x.n)).map(x => x.n);
+  return { sigurno, oprez, kabel };
+}
+
+/** Naredbe kojima se postavke čitaju natrag, s očekivanim odgovorom. */
+function naredbeProvjere() {
+  return pravilaStandarda().map(pr => ({ cmd: pr.cmd, treba: pr.treba }));
+}
+
+/**
+ * Kopiranje teksta uz povratnu informaciju na samom gumbu.
+ *
+ * Clipboard API ne radi svugdje \u2014 u ugra\u0111enim prikazima i bez HTTPS-a zna
+ * vratiti NotAllowedError \u2014 pa iza njega stoji stari execCommand.
+ */
+async function kopirajTekst(gumb, tekst, natpis) {
+  let uspjelo = false;
+  try {
+    await navigator.clipboard.writeText(tekst);
+    uspjelo = true;
+  } catch (e) { /* idemo na rezervu */ }
+
+  if (!uspjelo) {
+    const t = document.createElement('textarea');
+    t.value = tekst;
+    t.setAttribute('readonly', '');
+    t.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.appendChild(t);
+    t.select();
+    try { uspjelo = document.execCommand('copy'); } catch (e) { uspjelo = false; }
+    document.body.removeChild(t);
+  }
+
+  gumb.innerHTML = uspjelo
+    ? '<i class="fa-solid fa-check"></i> kopirano'
+    : '<i class="fa-solid fa-triangle-exclamation"></i> ozna\u010di i Ctrl+C';
+  setTimeout(() => { gumb.innerHTML = natpis; }, 1800);
+}
+
+function kNaredbe(h) {
+  const br = koraci().findIndex(k => k.id === 'naredbe') + 1;
+  naslov(h, br, 'Naredbe za CLI',
+    'Utipkaj ih u udaljeni CLI \u2014 u aplikaciji otvori \u010dvor, prijavi se kao administrator ' +
+    'i \u0161alji jednu po jednu. Svaka ide preko radija, pa ra\u010dunaj na nekoliko sekundi \u010dekanja ' +
+    'izme\u0111u njih. Redoslijed nije svejedno kakav je.<br>' +
+    'Ime, lozinka i koordinate se ne diraju \u2014 \u010dvor ve\u0107 radi i to ima upisano. ' +
+    'Lokacija je poslu\u017eila samo da se izvede lanac regija.');
+
+  const { sigurno, oprez, kabel } = naredbeDaljina();
+  const prov = naredbeProvjere();
+
+  const popis = (id, redci) => redci.map((n, i) =>
+    '<div class="flex items-center gap-2 py-0.5">' +
+      '<code class="flex-1 min-w-0 truncate" style="font-size:.78rem;color:#93c5fd">' + esc(n) + '</code>' +
+      '<button class="btn btn-ghost btn-sm" data-kop="' + id + ':' + i + '" ' +
+        'title="Kopiraj ovu naredbu" style="padding:.15rem .4rem">' +
+        '<i class="fa-solid fa-copy"></i></button>' +
+    '</div>').join('');
+
+  const skupina = (id, naslovTekst, opis, redci, vrsta) => !redci.length ? '' :
+    '<div class="card p-4 mb-3">' +
+      '<div class="flex items-center justify-between gap-2 mb-1">' +
+        '<div class="font-semibold text-sm">' + naslovTekst + '</div>' +
+        '<button class="btn btn-ghost btn-sm" data-kopsve="' + id + '">' +
+          '<i class="fa-solid fa-copy"></i> sve</button>' +
+      '</div>' +
+      '<div class="note ' + vrsta + '" style="margin:.25rem 0 .75rem">' + opis + '</div>' +
+      popis(id, redci) +
+    '</div>';
+
+  h.insertAdjacentHTML('beforeend',
+    skupina('a', '1 \u00b7 Sigurno preko radija',
+      'Ni\u0161ta od ovoga ne dira vezu s \u010dvorom. Ako naredba ne pro\u0111e, samo je po\u0161alji ponovno.',
+      sigurno, '') +
+    skupina('b', '2 \u00b7 Uz oprez, na kraju',
+      'Regije mijenjaju koji flood \u010dvor prosljed\u0111uje, pa ga nakon toga mogu izgubiti oni ' +
+      'koji su do njega dolazili preko drugih repetitora. <code>powersaving on</code> ' +
+      'uspavljuje plo\u010du izme\u0111u paketa. Ostavi ih za kraj.',
+      oprez, 'warn') +
+    skupina('c', '3 \u00b7 Radio \u2014 najopreznije',
+      '<b style="color:var(--bad)">Dobro pregledaj vrijednosti prije slanja \u2014 ' +
+      'upi\u0161e\u0161 li krivu, gubi\u0161 vezu s \u010dvorom.</b><br>' +
+      'Firmware odgovara <code>OK - reboot to apply</code>, pa \u010dvor nastavi raditi po starom i ' +
+      'ostaje ti dostupan. Ali pri prvom ponovnom pokretanju \u2014 tvojem, ili zbog nestanka ' +
+      'struje \u2014 javlja se po novim postavkama. Ako su krive, nema\u0161 mu vi\u0161e pristupa ' +
+      'preko radija i treba ti kabel na licu mjesta.',
+      kabel, 'err') +
+    '<div class="card p-4">' +
+      '<div class="flex items-center justify-between gap-2 mb-1">' +
+        '<div class="font-semibold text-sm">Provjera \u2014 \u0161to treba pisati</div>' +
+        '<button class="btn btn-ghost btn-sm" data-kopsve="p">' +
+          '<i class="fa-solid fa-copy"></i> sve</button>' +
+      '</div>' +
+      '<div class="hint" style="margin:.25rem 0 .75rem">Istim putem mo\u017ee\u0161 i pro\u010ditati ' +
+        'kako \u010dvor stoji. Lijevo je naredba, desno odgovor kakav o\u010dekuje hrvatski standard.</div>' +
+      prov.map((x, i) =>
+        '<div class="flex items-center gap-2 py-0.5">' +
+          '<code class="min-w-0 truncate" style="flex:1;font-size:.78rem;color:#93c5fd">' +
+            esc(x.cmd) + '</code>' +
+          '<span class="text-xs truncate" style="flex:1;color:var(--muted)">' + esc(x.treba) + '</span>' +
+          '<button class="btn btn-ghost btn-sm" data-kop="p:' + i + '" ' +
+            'title="Kopiraj ovu naredbu" style="padding:.15rem .4rem">' +
+            '<i class="fa-solid fa-copy"></i></button>' +
+        '</div>').join('') +
+    '</div>');
+
+  const skupine = { a: sigurno, b: oprez, c: kabel, p: prov.map(x => x.cmd) };
+  $$('button[data-kop]', h).forEach(b2 => b2.onclick = () => {
+    const [id, i] = b2.dataset.kop.split(':');
+    kopirajTekst(b2, skupine[id][+i], '<i class="fa-solid fa-copy"></i>');
+  });
+  $$('button[data-kopsve]', h).forEach(b2 => b2.onclick = () => {
+    kopirajTekst(b2, skupine[b2.dataset.kopsve].join('\n'),
+      '<i class="fa-solid fa-copy"></i> sve');
+  });
+
+  navRed(h, { dalje: null });
 }
 
 
@@ -3948,6 +4138,7 @@ const A = {
   if (par.has('podesi')) { S.novi = false; POCETNI_NACIN = false; }
   if (par.has('nadogradnja')) { S.nadogradnja = true; POCETNI_NADOGRADNJA = true; }
   if (par.has('provjera')) { S.provjera = true; S.novi = false; POCETNI_NACIN = false; POCETNA_PROVJERA = true; }
+  if (par.has('daljina')) { S.daljina = true; S.novi = false; POCETNI_NACIN = false; POCETNA_DALJINA = true; }
   const admin = par.has('admin');
   if (admin) {
     $('#wizard').classList.add('hidden');
