@@ -1,0 +1,24 @@
+{
+  "verzija": 1,
+  "izdano": "2026-12-22",
+  "biljeska": "Prvo izdanje kao zasebna datoteka. multi.acks uključen.",
+  "radio": {
+    "freq": "869.618",
+    "bw": "62.5",
+    "sf": "8",
+    "cr": 8,
+    "crOd": 5,
+    "crDo": 8
+  },
+  "tx": 22,
+  "dutycycle": 10,
+  "advertInterval": 240,
+  "floodAdvertInterval": 24,
+  "floodMaxAdvert": 8,
+  "floodMax": 32,
+  "pathHashMode": 1,
+  "loopDetect": "moderate",
+  "multiAcks": 1,
+  "prefiks": "HR ",
+  "minVerzija": [1, 14, 0]
+}
