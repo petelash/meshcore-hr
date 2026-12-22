@@ -21,17 +21,20 @@ Neslužbeni alat zajednice. Firmware dolazi iz službenih izdanja
 | **Podešavanje** | čvor na kojem MeshCore već radi — samo mu se upišu hrvatske postavke | `?podesi` |
 | **Provjera postavki** | ništa ne upisuje: pročita čvor i javi što odudara od standarda | `?provjera` |
 
-Uz to, `?admin` otvara uređivanje stabla regija.
+Uz to, `?admin` otvara uređivanje stabla regija i vrijednosti standarda.
 
 ## Što upisuje na repetitor
 
+<!-- standard:start -->
 Radio je **EU Narrow** — 869.618 MHz, 62.5 kHz, SF8. Coding rate predlaže savjetnik
-od tri pitanja (zadano CR8).
+od tri pitanja (dopušteno CR5–CR8, zadano CR8).
 
 | Naredba | Vrijednost |
 |---|---|
 | `set tx` | 22 |
 | `set dutycycle` | 10 |
+| `set repeat` | on |
+| `set multi.acks` | 1 |
 | `set advert.interval` | 240 |
 | `set flood.advert.interval` | 24 |
 | `set flood.max.advert` | 8 |
@@ -41,10 +44,15 @@ od tri pitanja (zadano CR8).
 | `powersaving` | on (samo repetitor) |
 | `set lat` / `set lon` | iz karte |
 | `region put` / `region home` | lanac regija do mjesta gdje čvor stoji |
+<!-- standard:end -->
 
 Ime repetitora dobiva prefiks `HR `. Namjerno se **ne diraju**: `txdelay`,
-`direct.txdelay`, `rxdelay`, `int.thresh`, `agc.reset.interval`, `multi.acks`,
+`direct.txdelay`, `rxdelay`, `int.thresh`, `agc.reset.interval`,
 `radio.rxgain`, `adc.multiplier`, `bridge.*`, `setperm`.
+
+Vrijednosti iz tablice ne stoje u kodu nego u [standard.json](standard.json),
+koji wizard dohvaca pri pokretanju. Kad mreze nema, vrijedi kopija ugradena
+u stranicu.
 
 Nakon upisa wizard svaku postavku pročita natrag i pokaže je li stvarno zapisana.
 
@@ -55,7 +63,7 @@ Stablo je `#eu → #hr` pa četiri regije — `#slavonija`, `#sredisnja`, `#istr
 
 Regija se **ne bira ručno**: izlazi iz pribadače na karti, pa su svi čvorovi na
 istom mjestu u istoj regiji. Klikom na razinu u lancu bira se samo `region home`,
-razina na kojoj se čvor najavljuje. Granice su službene, iz Državne geodetske
+razina na kojoj čvor šalje advert. Granice su službene, iz Državne geodetske
 uprave (INSPIRE).
 
 Stablo i dodjele stoje u [`regije.json`](regije.json) i uređuju se u `?admin`.
